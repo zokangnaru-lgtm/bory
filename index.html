@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Retro Astro Striker</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+KR:wght@400;700&display=swap');
+        body {
+            font-family: 'Orbitron', 'Noto Sans KR', sans-serif;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        canvas {
+            image-rendering: pixelated;
+            box-shadow: 0 0 30px rgba(59, 130, 246, 0.4);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-white min-h-screen flex flex-col items-center justify-center overflow-hidden p-2 md:p-4">
+
+    <!-- 메인 컨테이너 (반응형 뷰포트) -->
+    <div class="relative w-full max-w-lg aspect-[9/16] bg-black rounded-2xl overflow-hidden border border-slate-800 flex flex-col">
+        
+        <!-- 상단 UI 레이어 -->
+        <div class="absolute top-0 left-0 right-0 p-4 z-10 flex justify-between items-center bg-gradient-to-b from-black/80 to-transparent pointer-events-none">
+            <!-- 스코어 & 레벨 -->
+            <div class="flex flex-col">
+                <span class="text-xs text-blue-400 font-bold tracking-widest">SCORE</span>
+                <span id="scoreVal" class="text-2xl font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">0</span>
+                <span id="levelLabel" class="text-xs text-yellow-400 font-bold mt-1">LV.1 STARTER</span>
+            </div>
+
+            <!-- 체력 및 폭탄 -->
+            <div class="flex flex-col items-end">
+                <span class="text-xs text-emerald-400 font-bold tracking-widest">SHIELD</span>
+                <!-- 쉴드 바 -->
+                <div class="w-32 h-3 bg-slate-800 rounded-full border border-slate-700 overflow-hidden mt-1 shadow-inner">
+                    <div id="shieldBar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-100" style="width: 100%"></div>
+                </div>
+                <!-- 무기 파워 레벨 표시 -->
+                <span id="powerLabel" class="text-[10px] text-pink-400 font-bold mt-1">WEAPON LV.1</span>
+            </div>
+        </div>
+
+        <!-- 게임 오버 / 시작 대기 화면 레이어 -->
+        <div id="screenOverlay" class="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950/90 p-6 transition-all duration-300">
+            <!-- 로고 및 타이틀 -->
+            <div id="startMenu" class="text-center space-y-6">
+                <div class="space-y-2">
+                    <h1 class="text-4xl md:text-5xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-500 drop-shadow-md">
+                        ASTRO STRIKER
+                    </h1>
+                    <p class="text-xs md:text-sm text-slate-400 tracking-widest uppercase">20 Years Experience Retro Arcade</p>
+                </div>
+
+                <div class="bg-slate-900/50 border border-slate-800 rounded-xl p-4 text-left text-xs text-slate-300 space-y-2 max-w-xs mx-auto leading-relaxed">
+                    <p class="text-yellow-400 font-bold text-center mb-1">💡 게임 규칙 & 조작법</p>
+                    <p>• <b>PC:</b> 마우스 드래그 또는 <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">←</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">→</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">↑</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">↓</kbd> 방향키 이동 (자동 발사)</p>
+                    <p>• <b>모바일:</b> 화면을 터치하여 드래그 이동</p>
+                    <p>• <b>레벨업:</b> <span class="text-yellow-400 font-bold">1,000점마다</span> 난이도 급상승!</p>
+                    <p>• <b>무기 강화:</b> 적 격추 시 나오는 <span class="text-pink-400 font-bold">P 아이템</span> 획득 (최대 4단계)</p>
+                </div>
+
+                <button id="startBtn" class="w-full max-w-xs py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-95 text-white font-bold rounded-xl shadow-lg shadow-blue-900/50 transition-all text-lg tracking-wider">
+                    출 격 하 기 (START)
+                </button>
+            </div>
+
+            <!-- 게임오버 화면 (기본 숨김) -->
+            <div id="gameOverMenu" class="hidden text-center space-y-6">
+                <h2 class="text-5xl font-black tracking-wider text-red-500 drop-shadow-[0_4px_12px_rgba(239,68,68,0.3)]">GAME OVER</h2>
+                
+                <div class="space-y-1">
+                    <p class="text-slate-400 text-sm">최종 격파 점수</p>
+                    <p id="finalScore" class="text-4xl font-extrabold text-white">0</p>
+                </div>
+
+                <div class="space-y-1">
+                    <p class="text-slate-400 text-sm">도달한 우주 레벨</p>
+                    <p id="finalLevel" class="text-xl font-bold text-yellow-400">LEVEL 1</p>
+                </div>
+
+                <button id="restartBtn" class="w-full max-w-xs py-4 bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-500 hover:to-orange-500 active:scale-95 text-white font-bold rounded-xl shadow-lg shadow-red-900/50 transition-all text-lg tracking-wider">
+                    다시 출격 (RETRY)
+                </button>
+            </div>
+        </div>
+
+        <!-- 레벨업 긴급 알림 배너 (게임 화면 내 오버레이) -->
+        <div id="levelUpAlert" class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none opacity-0 transition-all duration-500 z-10 scale-50 text-center">
+            <h2 class="text-4xl md:text-5xl font-black italic tracking-widest text-yellow-400 drop-shadow-[0_4px_12px_rgba(234,179,8,0.6)]">LEVEL UP!</h2>
+            <p id="levelUpSub" class="text-sm text-white font-bold tracking-widest mt-2 uppercase">ENEMY ATTACK SPEED INCREASED</p>
+        </div>
+
+        <!-- 캔버스 영역 -->
+        <div class="flex-1 w-full relative">
+            <canvas id="gameCanvas" class="absolute inset-0 w-full h-full bg-slate-950"></canvas>
+        </div>
+
+        <!-- 일시 정지 및 음소거 하단 바 -->
+        <div class="h-12 bg-slate-900/90 border-t border-slate-800 flex items-center justify-between px-4 z-10 text-xs text-slate-400">
+            <div class="flex items-center gap-3">
+                <button id="pauseBtn" class="hover:text-white transition-colors flex items-center gap-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>PAUSE</span>
+                </button>
+            </div>
+            <div>
+                <span class="text-[10px] text-slate-500">© RETRO ASTRO STRIKER PRO</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 간단한 사운드 제어를 위한 Web Audio API 코드 포함 예정 -->
+    <script>
+        // --- 1. 전역 시스템 초기화 및 오디오 합성기 ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 반응형 캔버스 리사이즈 
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            // 화면 크기 변동 시 플레이어 위치 보정
+            if (player) {
+                player.x = canvas.width / 2;
+                player.y = canvas.height - 80;
+            }
+        });
+
+        // 레트로 사운드 이펙트 생성기 (Web Audio API)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'laser') {
+                    // 비행기 발사 레이저음
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(800, now);
+                    osc.frequency.exponentialRampToValueAtTime(150, now + 0.15);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'hit') {
+                    // 적 타격음
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.exponentialRampToValueAtTime(40, now + 0.08);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } else if (type === 'explosion') {
+                    // 폭발음 (노이즈 느낌 대용)
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(120, now);
+                    osc.frequency.exponentialRampToValueAtTime(10, now + 0.4);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                } else if (type === 'levelup') {
+                    // 레벨업 팡파레
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(261.63, now); // C4
+                    osc.frequency.setValueAtTime(329.63, now + 0.1); // E4
+                    osc.frequency.setValueAtTime(392.00, now + 0.2); // G4
+                    osc.frequency.setValueAtTime(523.25, now + 0.3); // C5
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.5);
+                    osc.start(now);
+                    osc.stop(now + 0.5);
+                } else if (type === 'powerup') {
+                    // 아이템 획득음
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.exponentialRampToValueAtTime(1200, now + 0.25);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                }
+            } catch (e) {
+                // 브라우저 차단 우려 대비 예외 처리
+            }
+        }
+
+        // --- 2. 게임 변수 및 상태 ---
+        let isPlaying = false;
+        let isPaused = false;
+        let score = 0;
+        let gameLevel = 1;
+        let player = null;
+        let keys = {};
+        
+        // 엔티티 배열
+        let lasers = [];
+        let enemies = [];
+        let enemyLasers = [];
+        let items = [];
+        let particles = [];
+        let backgroundStars = [];
+
+        // 밸런싱 세팅용 상수
+        const BASE_ENEMY_SPAWN_INTERVAL = 1800; // ms 단위 기본 적 스폰 속도
+        let lastEnemySpawnTime = 0;
+        let lastShootTime = 0;
+
+        // --- 3. 클래스 정의 (엔티티) ---
+        
+        // 배경 별 무리
+        class Star {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 2 + 0.5;
+                this.speed = Math.random() * 3 + 1;
+                this.color = `rgba(${Math.floor(Math.random() * 50 + 200)}, ${Math.floor(Math.random() * 50 + 200)}, 255, ${Math.random() * 0.5 + 0.3})`;
+            }
+            update() {
+                this.y += this.speed;
+                if (this.y > canvas.height) {
+                    this.y = 0;
+                    this.x = Math.random() * canvas.width;
+                }
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+            }
+        }
+
+        // 플레이어 기체
+        class Player {
+            constructor() {
+                this.width = 44;
+                this.height = 44;
+                this.x = canvas.width / 2;
+                this.y = canvas.height - 80;
+                this.speed = 6;
+                this.maxShield = 100;
+                this.shield = 100;
+                this.weaponLevel = 1; // 무기 강화 레벨 (1 ~ 4)
+                this.shootCooldown = 220; // 발사 딜레이 (ms)
+                this.isInvulnerable = false; // 피격 후 일시 무적
+                this.invulnerableTimer = 0;
+            }
+
+            update() {
+                // 키보드 제어 처리
+                if (keys['ArrowLeft'] || keys['a'] || keys['A']) this.x -= this.speed;
+                if (keys['ArrowRight'] || keys['d'] || keys['D']) this.x += this.speed;
+                if (keys['ArrowUp'] || keys['w'] || keys['W']) this.y -= this.speed;
+                if (keys['ArrowDown'] || keys['s'] || keys['S']) this.y += this.speed;
+
+                // 캔버스 이탈 방지
+                if (this.x < this.width / 2) this.x = this.width / 2;
+                if (this.x > canvas.width - this.width / 2) this.x = canvas.width - this.width / 2;
+                if (this.y < this.height / 2) this.y = this.height / 2;
+                if (this.y > canvas.height - this.height / 2) this.y = canvas.height - this.height / 2;
+
+                // 무적 프레임 처리
+                if (this.isInvulnerable) {
+                    this.invulnerableTimer -= 16.66; // 약 60fps 기반 밀리초 감산
+                    if (this.invulnerableTimer <= 0) {
+                        this.isInvulnerable = false;
+                    }
+                }
+            }
+
+            draw() {
+                // 무적 시 깜빡임 효과
+                if (this.isInvulnerable && Math.floor(Date.now() / 80) % 2 === 0) {
+                    return;
+                }
+
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                // 부스터 화염 묘사
+                const fireLength = 15 + Math.sin(Date.now() / 50) * 8;
+                const fireGrad = ctx.createLinearGradient(0, this.height/2, 0, this.height/2 + fireLength);
+                fireGrad.addColorStop(0, '#ff7700');
+                fireGrad.addColorStop(0.5, '#ff3300');
+                fireGrad.addColorStop(1, 'transparent');
+                ctx.fillStyle = fireGrad;
+                ctx.beginPath();
+                ctx.moveTo(-6, this.height/2 - 5);
+                ctx.lineTo(0, this.height/2 + fireLength);
+                ctx.lineTo(6, this.height/2 - 5);
+                ctx.closePath();
+                ctx.fill();
+
+                // 날개 추진기 소형 이펙트
+                ctx.fillStyle = '#38bdf8';
+                ctx.fillRect(-18, this.height/2 - 8, 3, 5);
+                ctx.fillRect(15, this.height/2 - 8, 3, 5);
+
+                // 기체 날개 (세련된 네이비/네온 블루 아케이드 스타일)
+                ctx.fillStyle = '#1e3a8a';
+                ctx.beginPath();
+                ctx.moveTo(0, -this.height / 2);
+                ctx.lineTo(-this.width / 2, this.height / 3);
+                ctx.lineTo(-this.width / 4, this.height / 2);
+                ctx.lineTo(this.width / 4, this.height / 2);
+                ctx.lineTo(this.width / 2, this.height / 3);
+                ctx.closePath();
+                ctx.fill();
+
+                // 캐노피 및 네온 디테일
+                ctx.fillStyle = '#06b6d4';
+                ctx.beginPath();
+                ctx.moveTo(0, -this.height / 2 + 8);
+                ctx.lineTo(-8, 5);
+                ctx.lineTo(8, 5);
+                ctx.closePath();
+                ctx.fill();
+
+                // 무기 장착부 시각화
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(-16, -2, 4, 8);
+                ctx.fillRect(12, -2, 4, 8);
+
+                ctx.restore();
+            }
+
+            shoot() {
+                const now = Date.now();
+                if (now - lastShootTime < this.shootCooldown) return;
+                lastShootTime = now;
+
+                playSound('laser');
+
+                // 무기 레벨별 공격 패턴 다변화
+                if (this.weaponLevel === 1) {
+                    // LV 1: 중앙 강력 단발 레이저
+                    lasers.push(new Laser(this.x, this.y - 20, 0, -12, '#38bdf8', 1));
+                } else if (this.weaponLevel === 2) {
+                    // LV 2: 듀얼 레이저 발사
+                    lasers.push(new Laser(this.x - 14, this.y - 10, 0, -13, '#38bdf8', 1));
+                    lasers.push(new Laser(this.x + 14, this.y - 10, 0, -13, '#38bdf8', 1));
+                } else if (this.weaponLevel === 3) {
+                    // LV 3: 3방향 부채꼴 스프레드 샷
+                    lasers.push(new Laser(this.x, this.y - 20, 0, -14, '#22c55e', 1.2));
+                    lasers.push(new Laser(this.x - 10, this.y - 10, -2.5, -13, '#22c55e', 1));
+                    lasers.push(new Laser(this.x + 10, this.y - 10, 2.5, -13, '#22c55e', 1));
+                } else {
+                    // LV 4 (MAX): 고속 3방향 + 서브 관통/유도탄 컨셉 레이저
+                    lasers.push(new Laser(this.x - 16, this.y - 10, -0.5, -14, '#ec4899', 1.2));
+                    lasers.push(new Laser(this.x + 16, this.y - 10, 0.5, -14, '#ec4899', 1.2));
+                    lasers.push(new Laser(this.x - 8, this.y - 20, -4, -12, '#f43f5e', 1));
+                    lasers.push(new Laser(this.x + 8, this.y - 20, 4, -12, '#f43f5e', 1));
+                }
+            }
+
+            damage(amount) {
+                if (this.isInvulnerable) return;
+
+                this.shield -= amount;
+                if (this.shield < 0) this.shield = 0;
+                
+                // 피격 시 무기 레벨 1단계 하강 패널티 (레트로 아케이드 국룰)
+                if (this.weaponLevel > 1) {
+                    this.weaponLevel--;
+                    updateWeaponUI();
+                }
+
+                // 무적 프레임 발동 (1.5초간)
+                this.isInvulnerable = true;
+                this.invulnerableTimer = 1500;
+                playSound('hit');
+
+                // 데미지 파티클 방출
+                for (let i = 0; i < 12; i++) {
+                    particles.push(new Particle(this.x, this.y, '#f87171', Math.random() * 4 + 2));
+                }
+
+                updateShieldUI();
+
+                if (this.shield <= 0) {
+                    gameOver();
+                }
+            }
+
+            heal(amount) {
+                this.shield = Math.min(this.maxShield, this.shield + amount);
+                updateShieldUI();
+            }
+
+            powerUp() {
+                if (this.weaponLevel < 4) {
+                    this.weaponLevel++;
+                    updateWeaponUI();
+                    playSound('powerup');
+                    // 파워업 오오라 효과 생성
+                    for (let i = 0; i < 20; i++) {
+                        particles.push(new Particle(this.x, this.y, '#f472b6', Math.random() * 5 + 3));
+                    }
+                } else {
+                    // 만렙일 시 스코어 보너스 300점
+                    score += 300;
+                    updateScoreUI();
+                }
+            }
+        }
+
+        // 레이저 (아군/적군 공통 사용 가능 구조)
+        class Laser {
+            constructor(x, y, vx, vy, color, powerMultiplier = 1) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.width = 4;
+                this.height = 16;
+                this.color = color;
+                this.power = 10 * powerMultiplier;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+            }
+            draw() {
+                ctx.save();
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = this.color;
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
+                ctx.restore();
+            }
+        }
+
+        // 에너미 (적 기체 모델들)
+        class Enemy {
+            constructor(type, x) {
+                this.x = x;
+                this.y = -30;
+                this.type = type; // 'scout', 'fighter', 'bomber'
+                this.width = 36;
+                this.height = 36;
+                this.vx = 0;
+                this.vy = 2;
+                this.hp = 10;
+                this.maxHp = 10;
+                this.scoreValue = 100;
+                this.shootInterval = 2000;
+                this.lastShootTime = Date.now() + Math.random() * 1000; // 사격 시점 무작위화
+                this.color = '#ef4444';
+                
+                this.initType(type);
+            }
+
+            initType(type) {
+                // 레벨에 따라 능력치 스케일 보정
+                const levelMult = 1 + (gameLevel - 1) * 0.15;
+
+                if (type === 'scout') {
+                    // 정찰기: 빠름, 체력 적음, 좌우 지그재그 기동
+                    this.width = 30;
+                    this.height = 30;
+                    this.hp = Math.round(10 * levelMult);
+                    this.vy = 3 + Math.random() * 1.5;
+                    this.vx = (Math.random() > 0.5 ? 1.5 : -1.5) * (1 + (gameLevel * 0.1));
+                    this.scoreValue = 100;
+                    this.shootInterval = 2500 - (gameLevel * 100);
+                    this.color = '#f87171'; // 라이트 레드
+                } else if (type === 'fighter') {
+                    // 전투기: 밸런스형, 플레이어 조준 사격
+                    this.width = 40;
+                    this.height = 40;
+                    this.hp = Math.round(20 * levelMult);
+                    this.vy = 2 + Math.random() * 0.8;
+                    this.vx = 0;
+                    this.scoreValue = 200;
+                    this.shootInterval = 1800 - (gameLevel * 120);
+                    this.color = '#e11d48'; // 딥 로즈
+                } else if (type === 'bomber') {
+                    // 폭격기: 매우 튼튼, 느림, 다량의 하향 탄막 전개
+                    this.width = 54;
+                    this.height = 48;
+                    this.hp = Math.round(50 * levelMult);
+                    this.vy = 1 + Math.random() * 0.4;
+                    this.vx = 0;
+                    this.scoreValue = 400;
+                    this.shootInterval = 1500 - (gameLevel * 150);
+                    this.color = '#be123c'; // 다크 크림슨
+                }
+                this.maxHp = this.hp;
+            }
+
+            update() {
+                // 위치 이동
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // 정찰기 좌우 튕김 기동 제어
+                if (this.type === 'scout') {
+                    if (this.x < this.width/2 || this.x > canvas.width - this.width/2) {
+                        this.vx = -this.vx;
+                    }
+                }
+
+                // AI 사격 연출
+                const now = Date.now();
+                if (now - this.lastShootTime > this.shootInterval && this.y > 50 && this.y < canvas.height - 100) {
+                    this.shoot();
+                    this.lastShootTime = now;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                // 체력바 간이 표시 (보스급 위엄 연출)
+                if (this.hp < this.maxHp) {
+                    const barW = this.width;
+                    ctx.fillStyle = '#475569';
+                    ctx.fillRect(-barW/2, -this.height/2 - 8, barW, 4);
+                    ctx.fillStyle = '#ef4444';
+                    ctx.fillRect(-barW/2, -this.height/2 - 8, barW * (this.hp / this.maxHp), 4);
+                }
+
+                // 적 기체 디자인 다양화 (벡터 드로잉)
+                ctx.fillStyle = this.color;
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 1;
+
+                if (this.type === 'scout') {
+                    // 역삼각형 고속선 형상
+                    ctx.beginPath();
+                    ctx.moveTo(0, this.height/2);
+                    ctx.lineTo(-this.width/2, -this.height/2);
+                    ctx.lineTo(this.width/2, -this.height/2);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    // 추진구 네온
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.fillRect(-4, -this.height/2 - 3, 8, 3);
+                } else if (this.type === 'fighter') {
+                    // 오각형 위협적인 전투기 형상
+                    ctx.beginPath();
+                    ctx.moveTo(0, this.height/2);
+                    ctx.lineTo(-this.width/2, -this.height/6);
+                    ctx.lineTo(-this.width/3, -this.height/2);
+                    ctx.lineTo(this.width/3, -this.height/2);
+                    ctx.lineTo(this.width/2, -this.height/6);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    // 붉은색 듀얼 아이 전방 장식
+                    ctx.fillStyle = '#f43f5e';
+                    ctx.fillRect(-8, 2, 4, 4);
+                    ctx.fillRect(4, 2, 4, 4);
+                } else {
+                    // 거대 폭격기 형상 (중갑 느낌)
+                    ctx.beginPath();
+                    ctx.moveTo(0, this.height/2);
+                    ctx.lineTo(-this.width/2, -this.height/4);
+                    ctx.lineTo(-this.width/2.5, -this.height/2);
+                    ctx.lineTo(this.width/2.5, -this.height/2);
+                    ctx.lineTo(this.width/2, -this.height/4);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    // 날개 끝단 제트 엔진 묘사
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.fillRect(-this.width/2 + 4, -this.height/2, 6, 4);
+                    ctx.fillRect(this.width/2 - 10, -this.height/2, 6, 4);
+                }
+
+                ctx.restore();
+            }
+
+            shoot() {
+                // 플레이어 조준 각도 계산 (조준탄 기능 구현)
+                let dx = 0;
+                let dy = 6; // 기본 속도 하강
+
+                if (this.type === 'fighter' && player) {
+                    const dist = Math.hypot(player.x - this.x, player.y - this.y);
+                    // 플레이어 방향 단위 벡터 설계
+                    dx = ((player.x - this.x) / dist) * 5;
+                    dy = ((player.y - this.y) / dist) * 5;
+                    enemyLasers.push(new Laser(this.x, this.y + this.height/2, dx, dy, '#f97316'));
+                } else if (this.type === 'bomber') {
+                    // 폭격기는 3방향 융단 공격 전개
+                    enemyLasers.push(new Laser(this.x, this.y + this.height/2, 0, 5, '#f43f5e'));
+                    enemyLasers.push(new Laser(this.x - 12, this.y + this.height/2, -1.5, 4.5, '#f43f5e'));
+                    enemyLasers.push(new Laser(this.x + 12, this.y + this.height/2, 1.5, 4.5, '#f43f5e'));
+                } else {
+                    // 정찰기는 수직 단발 사격
+                    enemyLasers.push(new Laser(this.x, this.y + this.height/2, 0, 6, '#fb923c'));
+                }
+            }
+        }
+
+        // 아이템 클래스 (무기 강화 파워업 아이템)
+        class Item {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.size = 24;
+                this.vy = 1.8;
+                this.angle = 0; // 회전 효과용 각도
+                this.pulse = 1; // 네온 맥동용
+            }
+
+            update() {
+                this.y += this.vy;
+                this.angle += 0.04;
+                this.pulse = 1 + Math.sin(Date.now() / 150) * 0.15;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+
+                // 반짝이는 네온 파워업 박스 드로잉
+                ctx.shadowBlur = 12 * this.pulse;
+                ctx.shadowColor = '#ec4899';
+                ctx.fillStyle = '#ec4899';
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+
+                // 둥근 사각형 혹은 마름모 기하학 모양
+                ctx.beginPath();
+                ctx.moveTo(-this.size/2, 0);
+                ctx.lineTo(0, -this.size/2);
+                ctx.lineTo(this.size/2, 0);
+                ctx.lineTo(0, this.size/2);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // 가독성 높은 글자 표기 'P' (Power Up)
+                ctx.rotate(-this.angle); // 글자는 회전하지 않도록 역보정
+                ctx.font = '900 12px Orbitron, sans-serif';
+                ctx.fillStyle = '#fff';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('P', 0, 0);
+
+                ctx.restore();
+            }
+        }
+
+        // 파티클 (타격/폭발 화려한 이펙트 연출)
+        class Particle {
+            constructor(x, y, color, speedScale = 3) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * speedScale;
+                this.vy = (Math.random() - 0.5) * speedScale;
+                this.size = Math.random() * 4 + 2;
+                this.alpha = 1;
+                this.color = color;
+                this.decay = Math.random() * 0.03 + 0.015;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.alpha -= this.decay;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // --- 4. 핵심 게임 메커니즘 엔진 함수 ---
+
+        // 적 스포너 제어기
+        function handleEnemySpawning() {
+            const now = Date.now();
+            
+            // 난이도 레벨업 비례하여 적 스폰 주기 단축
+            const currentSpawnInterval = Math.max(500, BASE_ENEMY_SPAWN_INTERVAL - (gameLevel * 180));
+
+            if (now - lastEnemySpawnTime > currentSpawnInterval) {
+                lastEnemySpawnTime = now;
+                
+                // 스폰 가로 좌표 안전 확보
+                const margin = 40;
+                const spawnX = margin + Math.random() * (canvas.width - margin * 2);
+
+                // 스폰 확률 테이블 설계 (레벨에 따라 하이티어 몹 점진 출현)
+                let roll = Math.random();
+                let chosenType = 'scout';
+
+                if (gameLevel >= 4) {
+                    if (roll < 0.35) chosenType = 'bomber';
+                    else if (roll < 0.75) chosenType = 'fighter';
+                } else if (gameLevel >= 2) {
+                    if (roll < 0.4) chosenType = 'fighter';
+                }
+
+                enemies.push(new Enemy(chosenType, spawnX));
+            }
+        }
+
+        // 프레임단위 엔티티 충돌 감지 처리 (AABB 기법 탑재)
+        function checkCollisions() {
+            // 1. 아군 레이저 vs 적 전투기
+            for (let lIdx = lasers.length - 1; lIdx >= 0; lIdx--) {
+                const laser = lasers[lIdx];
+                for (let eIdx = enemies.length - 1; eIdx >= 0; eIdx--) {
+                    const enemy = enemies[eIdx];
+
+                    if (
+                        laser.x > enemy.x - enemy.width/2 &&
+                        laser.x < enemy.x + enemy.width/2 &&
+                        laser.y > enemy.y - enemy.height/2 &&
+                        laser.y < enemy.y + enemy.height/2
+                    ) {
+                        // 피격 처리
+                        enemy.hp -= laser.power;
+                        lasers.splice(lIdx, 1);
+                        playSound('hit');
+
+                        // 피격 불꽃 스파크 이펙트 생성
+                        for (let p = 0; p < 4; p++) {
+                            particles.push(new Particle(laser.x, laser.y, '#fca5a5', 2));
+                        }
+
+                        // 적기 격추 판정
+                        if (enemy.hp <= 0) {
+                            enemies.splice(eIdx, 1);
+                            playSound('explosion');
+
+                            // 연쇄 격파 대형 폭발 이펙트 생성
+                            for (let p = 0; p < 15; p++) {
+                                particles.push(new Particle(enemy.x, enemy.y, enemy.color, 5));
+                            }
+
+                            // 점수 증가 및 실시간 처리
+                            score += enemy.scoreValue;
+                            updateScoreUI();
+                            checkLevelUp();
+
+                            // 아이템 확률 스폰 (15% 확률로 파워업 아이템 드랍)
+                            if (Math.random() < 0.15) {
+                                items.push(new Item(enemy.x, enemy.y));
+                            }
+                        }
+                        break; // 레이저 소멸했으므로 내부 루프 조기 탈출
+                    }
+                }
+            }
+
+            // 2. 적군 레이저 vs 플레이어 기체
+            for (let elIdx = enemyLasers.length - 1; elIdx >= 0; elIdx--) {
+                const elaser = enemyLasers[elIdx];
+                if (
+                    elaser.x > player.x - player.width/2 &&
+                    elaser.x < player.x + player.width/2 &&
+                    elaser.y > player.y - player.height/2 &&
+                    elaser.y < player.y + player.height/2
+                ) {
+                    enemyLasers.splice(elIdx, 1);
+                    player.damage(elaser.power);
+                }
+            }
+
+            // 3. 적 기체 직접 충돌 vs 플레이어 기체 (몸빵 충돌)
+            for (let eIdx = enemies.length - 1; eIdx >= 0; eIdx--) {
+                const enemy = enemies[eIdx];
+                if (
+                    player.x + player.width/3 > enemy.x - enemy.width/2 &&
+                    player.x - player.width/3 < enemy.x + enemy.width/2 &&
+                    player.y + player.height/3 > enemy.y - enemy.height/2 &&
+                    player.y - player.height/3 < enemy.y + enemy.height/2
+                ) {
+                    enemies.splice(eIdx, 1);
+                    player.damage(30); // 충돌 데미지 강력 부과
+                    // 충돌 효과음 및 이펙트
+                    playSound('explosion');
+                    for (let p = 0; p < 12; p++) {
+                        particles.push(new Particle(enemy.x, enemy.y, '#f87171', 4));
+                    }
+                }
+            }
+
+            // 4. 아이템 루팅 감지
+            for (let iIdx = items.length - 1; iIdx >= 0; iIdx--) {
+                const item = items[iIdx];
+                if (
+                    item.x > player.x - player.width/2 &&
+                    item.x < player.x + player.width/2 &&
+                    item.y > player.y - player.height/2 &&
+                    item.y < player.y + player.height/2
+                ) {
+                    items.splice(iIdx, 1);
+                    player.powerUp();
+                }
+            }
+        }
+
+        // 실시간 무기 명칭 세팅 변환기
+        function updateWeaponUI() {
+            const powerLabel = document.getElementById('powerLabel');
+            if (player.weaponLevel === 1) {
+                powerLabel.innerText = "WEAPON LV.1 SINGLE";
+                powerLabel.className = "text-[10px] text-blue-400 font-bold mt-1";
+            } else if (player.weaponLevel === 2) {
+                powerLabel.innerText = "WEAPON LV.2 DUAL";
+                powerLabel.className = "text-[10px] text-emerald-400 font-bold mt-1";
+            } else if (player.weaponLevel === 3) {
+                powerLabel.innerText = "WEAPON LV.3 SPREAD";
+                powerLabel.className = "text-[10px] text-yellow-400 font-bold mt-1";
+            } else {
+                powerLabel.innerText = "WEAPON LV.MAX OMNI";
+                powerLabel.className = "text-[10px] text-pink-500 font-black mt-1 animate-pulse";
+            }
+        }
+
+        // 실시간 쉴드바 시각 보정 함수
+        function updateShieldUI() {
+            const shieldBar = document.getElementById('shieldBar');
+            shieldBar.style.width = player.shield + '%';
+            if (player.shield < 30) {
+                shieldBar.className = "h-full bg-gradient-to-r from-red-600 to-orange-500 transition-all duration-100 animate-pulse";
+            } else {
+                shieldBar.className = "h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-100";
+            }
+        }
+
+        // 스코어 텍스트 업데이트 
+        function updateScoreUI() {
+            document.getElementById('scoreVal').innerText = score.toLocaleString();
+        }
+
+        // 조건 1. 1000점 단위 난이도 업 스케일러 및 경고 배너 제어
+        function checkLevelUp() {
+            // 실시간 점수 기반 레벨 결정
+            const targetLevel = Math.floor(score / 1000) + 1;
+            
+            if (targetLevel > gameLevel) {
+                gameLevel = targetLevel;
+                playSound('levelup');
+                triggerLevelUpAnimation();
+            }
+        }
+
+        // 레벨업 애니메이션 오버레이 팝업 연출
+        function triggerLevelUpAnimation() {
+            const alertBox = document.getElementById('levelUpAlert');
+            const levelLabel = document.getElementById('levelLabel');
+            
+            // 수치 및 라벨 변경
+            levelLabel.innerText = `LV.${gameLevel} GALAXY THREAT`;
+            levelLabel.className = "text-xs text-rose-500 font-black mt-1 animate-bounce";
+
+            alertBox.className = "absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none opacity-100 transition-all duration-500 z-10 scale-110 text-center";
+            document.getElementById('levelUpSub').innerText = `ENEMY INVASION LEVEL ${gameLevel} DETECTED!`;
+
+            setTimeout(() => {
+                alertBox.className = "absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none opacity-0 transition-all duration-500 z-10 scale-50 text-center";
+            }, 2500);
+        }
+
+        // --- 5. 인풋 및 유저 디바이스 상호작용 설계 ---
+
+        // 키보드 리스너 등록
+        window.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            // 스페이스바 브라우저 스크롤 락
+            if (e.key === ' ' || e.key === 'Spacebar') {
+                e.preventDefault();
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        // 캔버스 마우스 드래그 조작 연계 (PC 대응)
+        let isDrawing = false;
+        canvas.addEventListener('mousedown', () => isDrawing = true);
+        canvas.addEventListener('mouseup', () => isDrawing = false);
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isPlaying || isPaused) return;
+            const rect = canvas.getBoundingClientRect();
+            // 손가락 터치/마우스 위치를 비행기 중심으로 스무스 이동 보간
+            player.x = e.clientX - rect.left;
+            player.y = e.clientY - rect.top;
+        });
+
+        // 터치 디바이스 완벽 지원 (모바일 드래그 제어 탑재)
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            isDrawing = true;
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (!isPlaying || isPaused || e.touches.length === 0) return;
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches[0];
+            
+            // 손가락 오프셋을 두어 기체가 조작 손가락에 가려지지 않도록 미세 조정 가능 (여기서는 자연스럽게 일치)
+            player.x = touch.clientX - rect.left;
+            player.y = touch.clientY - rect.top - 20; // 핑거 오프셋
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', () => {
+            isDrawing = false;
+        });
+
+
+        // --- 6. 게임 루프 구동 시스템 ---
+
+        function loop() {
+            if (!isPlaying) return;
+            
+            if (!isPaused) {
+                // 화면 클리어
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                // 1. 깊이감 있는 레트로 스타 필드 배경 연출
+                backgroundStars.forEach(star => {
+                    star.update();
+                    star.draw();
+                });
+
+                // 2. 파티클 이펙트 업데이트 및 출력
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.update();
+                    if (p.alpha <= 0) {
+                        particles.splice(i, 1);
+                    } else {
+                        p.draw();
+                    }
+                }
+
+                // 3. 플레이어 기동 및 상시 자동 슈팅 발포
+                player.update();
+                player.draw();
+                player.shoot();
+
+                // 4. 아군 발사체 업데이트
+                for (let i = lasers.length - 1; i >= 0; i--) {
+                    const l = lasers[i];
+                    l.update();
+                    l.draw();
+                    // 화면 상단 이탈 시 메모리 회수
+                    if (l.y < -30) {
+                        lasers.splice(i, 1);
+                    }
+                }
+
+                // 5. 적 스폰 및 프레임 업데이트
+                handleEnemySpawning();
+                for (let i = enemies.length - 1; i >= 0; i--) {
+                    const e = enemies[i];
+                    e.update();
+                    e.draw();
+                    // 적 이탈 처리 (바닥 도달 시 스코어 감점 없이 소멸)
+                    if (e.y > canvas.height + 40) {
+                        enemies.splice(i, 1);
+                    }
+                }
+
+                // 6. 적 탄막 제어
+                for (let i = enemyLasers.length - 1; i >= 0; i--) {
+                    const el = enemyLasers[i];
+                    el.update();
+                    el.draw();
+                    // 화면 하단 이탈 시 탄막 메모리 클린
+                    if (el.y > canvas.height + 30 || el.x < -20 || el.x > canvas.width + 20) {
+                        enemyLasers.splice(i, 1);
+                    }
+                }
+
+                // 7. 루팅용 강화 아이템
+                for (let i = items.length - 1; i >= 0; i--) {
+                    const item = items[i];
+                    item.update();
+                    item.draw();
+                    // 바닥 이탈
+                    if (item.y > canvas.height + 30) {
+                        items.splice(i, 1);
+                    }
+                }
+
+                // 8. 물리 엔진 레이어 연산 수행
+                checkCollisions();
+            }
+
+            requestAnimationFrame(loop);
+        }
+
+        // --- 7. 게임 상태 전환 (준비 / 재시작 / 오버) ---
+
+        function initGame() {
+            score = 0;
+            gameLevel = 1;
+            lasers = [];
+            enemies = [];
+            enemyLasers = [];
+            items = [];
+            particles = [];
+            
+            player = new Player();
+            
+            // 스타필드 생성
+            backgroundStars = [];
+            for (let i = 0; i < 50; i++) {
+                backgroundStars.push(new Star());
+            }
+
+            updateScoreUI();
+            updateShieldUI();
+            updateWeaponUI();
+
+            // 레벨 라벨 세팅 복구
+            const levelLabel = document.getElementById('levelLabel');
+            levelLabel.innerText = "LV.1 STARTER";
+            levelLabel.className = "text-xs text-yellow-400 font-bold mt-1";
+        }
+
+        function startGame() {
+            initGame();
+            document.getElementById('screenOverlay').className = "absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950/0 pointer-events-none p-6 transition-all duration-500 opacity-0";
+            setTimeout(() => {
+                document.getElementById('screenOverlay').classList.add('hidden');
+            }, 500);
+
+            isPlaying = true;
+            isPaused = false;
+            resizeCanvas();
+            requestAnimationFrame(loop);
+        }
+
+        function gameOver() {
+            isPlaying = false;
+            document.getElementById('finalScore').innerText = score.toLocaleString();
+            document.getElementById('finalLevel').innerText = `LEVEL ${gameLevel}`;
+            
+            document.getElementById('startMenu').classList.add('hidden');
+            document.getElementById('gameOverMenu').classList.remove('hidden');
+            
+            const overlay = document.getElementById('screenOverlay');
+            overlay.classList.remove('hidden');
+            setTimeout(() => {
+                overlay.className = "absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950/90 p-6 transition-all duration-300 opacity-100";
+            }, 50);
+        }
+
+        // 버튼 상호작용 제어 바인딩
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('restartBtn').addEventListener('click', startGame);
+
+        document.getElementById('pauseBtn').addEventListener('click', () => {
+            if (!isPlaying) return;
+            isPaused = !isPaused;
+            const pauseBtn = document.getElementById('pauseBtn');
+            if (isPaused) {
+                pauseBtn.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span class="text-yellow-400 font-bold">RESUME</span>
+                `;
+            } else {
+                pauseBtn.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>PAUSE</span>
+                `;
+            }
+        });
+
+        // 윈도우 로드 시 최초 일회 캔버스 초기 리사이즈
+        window.onload = function() {
+            resizeCanvas();
+            // 배경 장식 효과로 로딩 연출용 별 생성
+            backgroundStars = [];
+            for (let i = 0; i < 35; i++) {
+                backgroundStars.push(new Star());
+            }
+            // 간이 백그라운드 별 갱신 루프 구동 (시작전 뷰잉용)
+            function drawMenuBackground() {
+                if (!isPlaying) {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    backgroundStars.forEach(star => {
+                        star.update();
+                        star.draw();
+                    });
+                    requestAnimationFrame(drawMenuBackground);
+                }
+            }
+            drawMenuBackground();
+        }
+    </script>
+</body>
+</html>
